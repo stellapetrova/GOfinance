@@ -20,14 +20,13 @@ type App struct {
 func New(ctx context.Context) (*App, func(), error) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@127.0.0.1:5432/gofinance?sslmode=disable"
+		dsn = "postgres://postgres:postgres@127.0.0.1:5433/gofinance?sslmode=disable"
 	}
 
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, nil, err
 	}
-	// пул соединений задаётся через Config (в pgxpool v5 нет SetMaxOpenConns)
 	cfg.MaxConns = 10
 	cfg.MinConns = 5
 
@@ -43,22 +42,16 @@ func New(ctx context.Context) (*App, func(), error) {
 
 	c := cache.NewRedisCache(ctx)
 
+	// pool реализует pgxConn (метод Begin) — передаём в сервис
 	svc := service.New(
 		pg.NewBudgetRepo(pool),
 		pg.NewTransactionRepo(pool),
 		pg.NewReportRepo(pool),
-		&userRepo{pool: pool},
+		pg.NewUserRepo(pool),
 		c,
+		pool,
 	)
 
 	cleanup := func() { pool.Close() }
 	return &App{Service: svc, Cache: c, Pool: pool}, cleanup, nil
-}
-
-type userRepo struct{ pool *pgxpool.Pool }
-
-func (u *userRepo) GetVersion(ctx context.Context, userID int64) (int64, error) {
-	var v int64
-	err := u.pool.QueryRow(ctx, `SELECT version FROM users WHERE id=$1`, userID).Scan(&v)
-	return v, err
 }

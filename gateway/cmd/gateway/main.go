@@ -18,6 +18,7 @@ import (
 func main() {
 	port := env("GATEWAY_PORT", "8080")
 	ledgerAddr := env("LEDGER_ADDR", "ledger:50051")
+	ledgerMetricsAddr := env("LEDGER_METRICS_ADDR", "127.0.0.1:9090")
 	jwtSecret := env("JWT_SECRET", "secret")
 
 	client, err := grpcclient.New(ledgerAddr)
@@ -28,7 +29,7 @@ func main() {
 
 	jwtAuth := auth.New(jwtSecret, 24*time.Hour)
 
-	router := api.NewRouter(client, jwtAuth)
+	router := api.NewRouter(client, jwtAuth, ledgerMetricsAddr)
 
 	srv := &http.Server{
 		Addr:    ":" + port,

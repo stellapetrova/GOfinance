@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gofinance/ledger/internal/domain"
@@ -13,6 +14,7 @@ import (
 )
 
 type RedisCache struct {
+	mu      sync.RWMutex
 	client  *redis.Client
 	breaker *Breaker
 	timeout time.Duration
@@ -52,13 +54,12 @@ func ReportKey(userID, version int64, from, to string) string {
 	return "report:" + strconv.FormatInt(userID, 10) + ":" + strconv.FormatInt(version, 10) + ":" + from + ":" + to
 }
 
-// BudgetsKey — ключ кеша списка бюджетов пользователя.
 func BudgetsKey(userID int64) string {
 	return "budgets:all:" + strconv.FormatInt(userID, 10)
 }
 
 func (c *RedisCache) GetReport(ctx context.Context, key string) (*domain.ReportSummary, error) {
-	if c.client == nil || !c.breaker.Allow() {
+	if c == nil || c.client == nil || !c.breaker.Allow() {
 		return nil, nil
 	}
 	start := time.Now()
@@ -88,7 +89,7 @@ func (c *RedisCache) GetReport(ctx context.Context, key string) (*domain.ReportS
 }
 
 func (c *RedisCache) SetReport(ctx context.Context, key string, r *domain.ReportSummary) error {
-	if c.client == nil || !c.breaker.Allow() {
+	if c == nil || c.client == nil || !c.breaker.Allow() {
 		return nil
 	}
 	data, err := json.Marshal(r)
@@ -111,9 +112,8 @@ func (c *RedisCache) SetReport(ctx context.Context, key string, r *domain.Report
 	return nil
 }
 
-// GetBudgets читает кеш списка бюджетов. Возвращает (данные, hit, err).
 func (c *RedisCache) GetBudgets(ctx context.Context, key string) ([]domain.Budget, bool, error) {
-	if c.client == nil || !c.breaker.Allow() {
+	if c == nil || c.client == nil || !c.breaker.Allow() {
 		return nil, false, nil
 	}
 	start := time.Now()
@@ -140,9 +140,8 @@ func (c *RedisCache) GetBudgets(ctx context.Context, key string) ([]domain.Budge
 	return bs, true, nil
 }
 
-// SetBudgets пишет список бюджетов в кеш с коротким TTL.
 func (c *RedisCache) SetBudgets(ctx context.Context, key string, bs []domain.Budget) error {
-	if c.client == nil || !c.breaker.Allow() {
+	if c == nil || c.client == nil || !c.breaker.Allow() {
 		return nil
 	}
 	data, err := json.Marshal(bs)
@@ -164,9 +163,10 @@ func (c *RedisCache) SetBudgets(ctx context.Context, key string, bs []domain.Bud
 	return nil
 }
 
-// InvalidateBudgets удаляет кеш списка бюджетов (DEL по ключу) после SetBudget.
+// InvalidateBudgets удаляет кеш списка бюджетов (DEL по ключу).
+// Безопасен при nil-получателе.
 func (c *RedisCache) InvalidateBudgets(ctx context.Context, key string) {
-	if c.client == nil {
+	if c == nil || c.client == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)

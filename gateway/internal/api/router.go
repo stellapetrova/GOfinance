@@ -7,8 +7,12 @@ import (
 	"github.com/gofinance/gateway/internal/grpcclient"
 )
 
-func NewRouter(client *grpcclient.Client, jwtAuth *auth.JWT) http.Handler {
-	h := &Handlers{client: client, jwt: jwtAuth}
+func NewRouter(client *grpcclient.Client, jwtAuth *auth.JWT, ledgerMetricsAddr string) http.Handler {
+	h := &Handlers{
+		client:            client,
+		jwt:               jwtAuth,
+		ledgerMetricsAddr: ledgerMetricsAddr,
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ping", h.ping)
@@ -21,7 +25,6 @@ func NewRouter(client *grpcclient.Client, jwtAuth *auth.JWT) http.Handler {
 	mux.HandleFunc("/api/reports/summary", h.reportSummary)
 	mux.HandleFunc("/metrics", h.metrics)
 
-	// цепочка: json -> timeout -> logging -> auth -> mux
 	return jsonContentType(
 		timeoutMiddleware(
 			loggingMiddleware(

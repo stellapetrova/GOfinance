@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gofinance/ledger/internal/domain"
+	"github.com/gofinance/ledger/internal/repository"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,8 +17,9 @@ func NewTransactionRepo(pool *pgxpool.Pool) *TransactionRepo {
 	return &TransactionRepo{pool: pool}
 }
 
-func (r *TransactionRepo) Insert(ctx context.Context, t *domain.Transaction) error {
-	return r.pool.QueryRow(ctx,
+// Insert вставляет транзакцию в рамках переданной транзакции БД.
+func (r *TransactionRepo) Insert(ctx context.Context, tx repository.Tx, t *domain.Transaction) error {
+	return tx.QueryRow(ctx,
 		`INSERT INTO expenses(user_id, amount, category, description, date)
 		 VALUES($1,$2,$3,$4,$5) RETURNING id`,
 		t.UserID, t.Amount, t.Category, t.Description, t.Date).Scan(&t.ID)
@@ -25,7 +27,7 @@ func (r *TransactionRepo) Insert(ctx context.Context, t *domain.Transaction) err
 
 func (r *TransactionRepo) ListByUser(ctx context.Context, userID int64) ([]domain.Transaction, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, amount, category, description, date FROM expenses WHERE user_id=$1 ORDER BY date DESC`, userID)
+		`SELECT id, amount, category, description, date FROM expenses WHERE user_id=$1 ORDER BY date DESC, id DESC`, userID)
 	if err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -17,8 +18,9 @@ import (
 )
 
 type Handlers struct {
-	client *grpcclient.Client
-	jwt    *auth.JWT
+	client            *grpcclient.Client
+	jwt               *auth.JWT
+	ledgerMetricsAddr string
 }
 
 func (h *Handlers) ping(w http.ResponseWriter, r *http.Request) {
@@ -265,9 +267,19 @@ func (h *Handlers) importCSV(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// metrics проксирует метрики из Ledger (Prometheus-формат).
 func (h *Handlers) metrics(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain")
-	w.Write([]byte("# GOfinance metrics endpoint\n"))
+	resp, err := http.Get("http://" + h.ledgerMetricsAddr + "/metrics")
+	if err != nil {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusBadGateway)
+		fmt.Fprintf(w, "# ledger metrics unavailable: %v\n", err)
+		return
+	}
+	defer resp.Body.Close()
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(resp.StatusCode)
+	io.Copy(w, resp.Body)
 }
 
 func mapGRPCToHTTP(w http.ResponseWriter, err error) {

@@ -34,8 +34,10 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_TIMEOUT_MS: ${REDIS_TIMEOUT_MS:-250}
       LEDGER_PORT: ${LEDGER_PORT:-50051}
+      METRICS_PORT: ${METRICS_PORT:-9090}
     ports:
       - "${LEDGER_PORT:-50051}:50051"
+      - "9090:9090"
     depends_on:
       db:
         condition: service_healthy
@@ -46,6 +48,7 @@ services:
     build: ./gateway
     environment:
       LEDGER_ADDR: ${LEDGER_ADDR:-ledger:50051}
+      LEDGER_METRICS_ADDR: ${LEDGER_METRICS_ADDR:-ledger:9090}
       GATEWAY_PORT: ${GATEWAY_PORT:-8080}
       JWT_SECRET: ${JWT_SECRET:-super-secret-change-me-in-prod}
       JWT_TTL_HOURS: ${JWT_TTL_HOURS:-24}
