@@ -1,0 +1,78 @@
+syntax = "proto3";
+package ledger.v1;
+option go_package = "github.com/gofinance/ledger/gen/ledger/v1;pb";
+
+message Transaction {
+  int64 id = 1;
+  int64 user_id = 2;
+  double amount = 3;
+  string category = 4;
+  string description = 5;
+  string date = 6;
+}
+
+message Budget {
+  int64 user_id = 1;
+  string category = 2;
+  double limit = 3;
+}
+
+message CreateTransactionRequest {
+  int64 user_id = 1;
+  double amount = 2;
+  string category = 3;
+  string description = 4;
+  string date = 5;
+}
+
+message CreateBudgetRequest {
+  int64 user_id = 1;
+  string category = 2;
+  double limit = 3;
+}
+
+message ListTransactionsResponse {
+  repeated Transaction transactions = 1;
+}
+
+message ListBudgetsResponse {
+  repeated Budget budgets = 1;
+}
+
+message ReportSummaryRequest {
+  int64 user_id = 1;
+  string from = 2;
+  string to = 3;
+}
+
+message ReportSummaryResponse {
+  map<string, double> totals = 1;
+}
+
+message BulkImportRequest {
+  int64 user_id = 1;
+  repeated CreateTransactionRequest transactions = 2;
+  int32 workers = 3;
+}
+
+message BulkImportError {
+  int32 index = 1;
+  string error = 2;
+}
+
+message BulkImportResponse {
+  int32 accepted = 1;
+  int32 rejected = 2;
+  repeated BulkImportError errors = 3;
+}
+
+message Empty {}
+
+service LedgerService {
+  rpc AddTransaction(CreateTransactionRequest) returns (Transaction);
+  rpc ListTransactions(Empty) returns (ListTransactionsResponse);
+  rpc SetBudget(CreateBudgetRequest) returns (Budget);
+  rpc ListBudgets(Empty) returns (ListBudgetsResponse);
+  rpc GetReportSummary(ReportSummaryRequest) returns (ReportSummaryResponse);
+  rpc BulkImport(BulkImportRequest) returns (BulkImportResponse);
+}
